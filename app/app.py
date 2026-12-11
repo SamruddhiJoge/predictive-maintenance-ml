@@ -6,11 +6,11 @@ import streamlit as st
 from pathlib import Path
 
 
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
+
 
 # --------------------------------------------------
 # 1. Page configuration
@@ -112,7 +112,8 @@ page = st.sidebar.radio(
     [
         "Overview",
         "Sensor Analytics",
-        "Failure Prediction"
+        "Failure Prediction",
+        "Model Performance"
     ]
 )
 
@@ -842,3 +843,307 @@ elif page == "Failure Prediction":
                 st.error(
                     f"Prediction failed: {error}"
                 )
+
+
+
+
+# --------------------------------------------------
+# 10. Model Performance Page
+# --------------------------------------------------
+
+elif page == "Model Performance":
+
+    st.header("Machine Learning Model Performance")
+
+    st.markdown(
+        """
+        Compare different machine learning algorithms and
+        evaluate the final tuned model using classification metrics.
+        """
+    )
+
+    st.divider()
+
+    reports_dir = BASE_DIR / "reports"
+
+    comparison_path = reports_dir / "model_comparison.csv"
+    final_path = reports_dir / "final_model_evaluation.csv"
+
+    # --------------------------------------------------
+    # 1. Check report files
+    # --------------------------------------------------
+
+    if not comparison_path.exists():
+
+        st.error("model_comparison.csv was not found.")
+
+        st.stop()
+
+    if not final_path.exists():
+
+        st.error("final_model_evaluation.csv was not found.")
+
+        st.stop()
+
+    # --------------------------------------------------
+    # 2. Load reports
+    # --------------------------------------------------
+
+    comparison_df = pd.read_csv(comparison_path)
+
+    final_df = pd.read_csv(final_path)
+
+    # Remove unwanted index columns
+    comparison_df = comparison_df.loc[
+        :,
+        ~comparison_df.columns.str.startswith("Unnamed")
+    ]
+
+    final_df = final_df.loc[
+        :,
+        ~final_df.columns.str.startswith("Unnamed")
+    ]
+
+    # --------------------------------------------------
+    # 3. Clean metric values
+    # --------------------------------------------------
+
+    comparison_metrics = [
+        "Accuracy",
+        "Precision",
+        "Recall",
+        "F1 Score",
+        "ROC AUC",
+        "PR AUC"
+    ]
+
+    final_metrics = [
+        "Accuracy",
+        "Precision",
+        "Recall",
+        "F1 Score",
+        "ROC AUC",
+        "PR AUC"
+    ]
+
+    for column in comparison_metrics:
+
+        if column in comparison_df.columns:
+
+            comparison_df[column] = pd.to_numeric(
+                comparison_df[column],
+                errors="coerce"
+            )
+
+    for column in final_metrics + ["Threshold"]:
+
+        if column in final_df.columns:
+
+            final_df[column] = pd.to_numeric(
+                final_df[column],
+                errors="coerce"
+            )
+
+    # --------------------------------------------------
+    # 4. Final tuned model performance
+    # --------------------------------------------------
+
+    st.subheader("Final Tuned Model Performance")
+
+    if final_df.empty:
+
+        st.warning("Final model evaluation report is empty.")
+
+    else:
+
+        final_result = final_df.iloc[0]
+
+        st.write(
+            f"**Selected Model:** {final_result['Model']}"
+        )
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "Accuracy",
+            f"{final_result['Accuracy']:.4f}"
+        )
+
+        col2.metric(
+            "Precision",
+            f"{final_result['Precision']:.4f}"
+        )
+
+        col3.metric(
+            "Recall",
+            f"{final_result['Recall']:.4f}"
+        )
+
+        col4, col5, col6 = st.columns(3)
+
+        col4.metric(
+            "F1 Score",
+            f"{final_result['F1 Score']:.4f}"
+        )
+
+        col5.metric(
+            "ROC AUC",
+            f"{final_result['ROC AUC']:.4f}"
+        )
+
+        col6.metric(
+            "PR AUC",
+            f"{final_result['PR AUC']:.4f}"
+        )
+
+        if "Threshold" in final_df.columns:
+
+            st.info(
+                f"Classification Threshold: "
+                f"{final_result['Threshold']:.4f}"
+            )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # 5. Four-model comparison
+    # --------------------------------------------------
+
+    st.subheader("Comparison of Machine Learning Models")
+
+    st.caption(
+        "These results are from the initial model comparison report."
+    )
+
+    st.dataframe(
+        comparison_df,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    # --------------------------------------------------
+    # 6. Select metric for comparison
+    # --------------------------------------------------
+
+    st.subheader("Model Comparison Visualization")
+
+    available_metrics = [
+        metric for metric in comparison_metrics
+        if metric in comparison_df.columns
+    ]
+
+    if available_metrics:
+
+        selected_metric = st.selectbox(
+            "Select Evaluation Metric",
+            available_metrics,
+            index=(
+                available_metrics.index("PR AUC")
+                if "PR AUC" in available_metrics
+                else 0
+            )
+        )
+
+        chart_data = comparison_df[
+            ["Model", selected_metric]
+        ].dropna()
+
+        fig = px.bar(
+            chart_data,
+            x="Model",
+            y=selected_metric,
+            color="Model",
+            text_auto=".4f",
+            title=f"Model Comparison - {selected_metric}"
+        )
+
+        fig.update_layout(
+            xaxis_title="Machine Learning Algorithm",
+            yaxis_title=selected_metric,
+            showlegend=False
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    else:
+
+        st.warning("No comparison metrics are available.")
+
+    st.divider()
+
+    # --------------------------------------------------
+    # 7. Compare all metrics
+    # --------------------------------------------------
+
+    st.subheader("Overall Model Performance")
+
+    if available_metrics:
+
+        melted_df = comparison_df[
+            ["Model"] + available_metrics
+        ].melt(
+            id_vars="Model",
+            var_name="Metric",
+            value_name="Score"
+        )
+
+        fig = px.bar(
+            melted_df,
+            x="Metric",
+            y="Score",
+            color="Model",
+            barmode="group",
+            title="Performance Across Evaluation Metrics"
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # 8. Explain evaluation metrics
+    # --------------------------------------------------
+
+    st.subheader("Understanding Evaluation Metrics")
+
+    metric_information = pd.DataFrame({
+        "Metric": [
+            "Accuracy",
+            "Precision",
+            "Recall",
+            "F1 Score",
+            "ROC AUC",
+            "PR AUC"
+        ],
+
+        "Meaning": [
+            "Overall proportion of correct predictions.",
+            "How many predicted failures were actual failures.",
+            "How many actual failures were detected.",
+            "Balance between precision and recall.",
+            "Ability to distinguish between the two classes.",
+            "Precision-recall performance, useful for rare failures."
+        ]
+    })
+
+    st.dataframe(
+        metric_information,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.info(
+        "PR AUC is particularly important in this project because "
+        "machine failure records are relatively rare. The final "
+        "evaluation metrics above belong to the selected tuned model."
+    )
+
+    st.success(
+        "Model Performance dashboard loaded successfully!"
+    )
