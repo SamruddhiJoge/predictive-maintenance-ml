@@ -102,7 +102,7 @@ st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
     "Select Page",
-    ["Overview"]
+    ["Overview", "Sensor Analytics"]
 )
 
 st.sidebar.divider()
@@ -332,4 +332,266 @@ if page == "Overview":
 
     st.success(
         "Overview dashboard loaded successfully!"
+    )
+
+
+
+# --------------------------------------------------
+# 8. Sensor Analytics Page
+# --------------------------------------------------
+
+elif page == "Sensor Analytics":
+
+    st.header("Sensor Analytics")
+
+    st.markdown(
+        """
+        Explore machine sensor behaviour through interactive
+        visualizations, statistical summaries, and failure comparisons.
+        """
+    )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # Sensor selection
+    # --------------------------------------------------
+
+    sensor_columns = [
+        "Air temperature [K]",
+        "Process temperature [K]",
+        "Rotational speed [rpm]",
+        "Torque [Nm]",
+        "Tool wear [min]"
+    ]
+
+    selected_sensor = st.selectbox(
+        "Select Sensor",
+        sensor_columns
+    )
+
+    # --------------------------------------------------
+    # Failure status filter
+    # --------------------------------------------------
+
+    status_filter = st.selectbox(
+        "Select Machine Status",
+        ["All", "Normal", "Failure"]
+    )
+
+    filtered_df = df.copy()
+
+    if status_filter == "Normal":
+        filtered_df = filtered_df[
+            filtered_df["Machine failure"] == 0
+        ]
+
+    elif status_filter == "Failure":
+        filtered_df = filtered_df[
+            filtered_df["Machine failure"] == 1
+        ]
+
+    st.write(
+        f"Showing {len(filtered_df):,} records"
+    )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # Sensor distribution
+    # --------------------------------------------------
+
+    st.subheader("Sensor Distribution")
+
+    fig = px.histogram(
+        filtered_df,
+        x=selected_sensor,
+        color="Machine failure",
+        nbins=40,
+        marginal="box",
+        title=f"Distribution of {selected_sensor}",
+        labels={
+            "Machine failure": "Failure Status"
+        }
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # Normal vs failure comparison
+    # --------------------------------------------------
+
+    st.subheader("Normal vs Failure Comparison")
+
+    comparison_data = (
+        df.groupby("Machine failure")[selected_sensor]
+        .agg(["mean", "median", "std", "min", "max"])
+        .reset_index()
+    )
+
+    comparison_data["Machine failure"] = (
+        comparison_data["Machine failure"]
+        .map({
+            0: "Normal",
+            1: "Failure"
+        })
+    )
+
+    comparison_data.columns = [
+        "Machine Status",
+        "Mean",
+        "Median",
+        "Standard Deviation",
+        "Minimum",
+        "Maximum"
+    ]
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        fig = px.box(
+            df,
+            x="Machine failure",
+            y=selected_sensor,
+            color="Machine failure",
+            title=f"{selected_sensor}: Normal vs Failure",
+            labels={
+                "Machine failure": "Machine Status"
+            }
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    with col2:
+
+        fig = px.violin(
+            df,
+            x="Machine failure",
+            y=selected_sensor,
+            color="Machine failure",
+            box=True,
+            title=f"Sensor Behaviour: {selected_sensor}",
+            labels={
+                "Machine failure": "Machine Status"
+            }
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    st.dataframe(
+        comparison_data,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # Sensor correlation analysis
+    # --------------------------------------------------
+
+    st.subheader("Sensor Correlation Analysis")
+
+    correlation_data = df[sensor_columns].corr()
+
+    fig = px.imshow(
+        correlation_data,
+        text_auto=".2f",
+        aspect="auto",
+        color_continuous_scale="RdBu_r",
+        title="Correlation Between Machine Sensors"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # Sensor relationship analysis
+    # --------------------------------------------------
+
+    st.subheader("Relationship Between Sensors")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        x_sensor = st.selectbox(
+            "Select X-axis Sensor",
+            sensor_columns,
+            index=0
+        )
+
+    with col2:
+
+        y_sensor = st.selectbox(
+            "Select Y-axis Sensor",
+            sensor_columns,
+            index=3
+        )
+
+    fig = px.scatter(
+        df,
+        x=x_sensor,
+        y=y_sensor,
+        color="Machine failure",
+        opacity=0.65,
+        title=f"{x_sensor} vs {y_sensor}",
+        labels={
+            "Machine failure": "Failure Status"
+        }
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # Machine type analysis
+    # --------------------------------------------------
+
+    st.subheader("Sensor Analysis by Machine Type")
+
+    selected_type = st.selectbox(
+        "Select Machine Type",
+        sorted(df["Type"].dropna().unique())
+    )
+
+    type_filtered_df = df[
+        df["Type"] == selected_type
+    ]
+
+    fig = px.histogram(
+        type_filtered_df,
+        x=selected_sensor,
+        color="Machine failure",
+        nbins=30,
+        title=f"{selected_sensor} Distribution for Type {selected_type}"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    st.success(
+        "Sensor Analytics page loaded successfully!"
     )
