@@ -1,0 +1,2 @@
+Model,Explained Records,Background Records,Failure Probability,Classification Threshold,Predicted Class
+RandomForestClassifier,200,100,0.35558112699309796,0.5743977693609541,0

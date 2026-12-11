@@ -1,0 +1,11 @@
+Feature,Mean Absolute SHAP Value
+numerical__Torque [Nm],0.028723365078966688
+numerical__Rotational speed [rpm],0.02691197418076235
+numerical__Tool wear [min],0.026765142976933904
+numerical__Temperature Difference [K],0.02443473562638871
+numerical__Estimated Power [W],0.02275935735277171
+numerical__Air temperature [K],0.012132745455868971
+numerical__Process temperature [K],0.006747524912132915
+categorical__Type_H,0.001599569446851911
+categorical__Type_L,0.0015069899518275645
+categorical__Type_M,0.0011087263514685446
