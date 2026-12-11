@@ -1,9 +1,16 @@
+import sys
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 from pathlib import Path
 
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 # --------------------------------------------------
 # 1. Page configuration
@@ -102,7 +109,11 @@ st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
     "Select Page",
-    ["Overview", "Sensor Analytics"]
+    [
+        "Overview",
+        "Sensor Analytics",
+        "Failure Prediction"
+    ]
 )
 
 st.sidebar.divider()
@@ -595,3 +606,239 @@ elif page == "Sensor Analytics":
     st.success(
         "Sensor Analytics page loaded successfully!"
     )
+
+
+
+
+# --------------------------------------------------
+# 9. Failure Prediction Page
+# --------------------------------------------------
+
+elif page == "Failure Prediction":
+
+    from src.predict import predict_failure
+
+    st.header("Machine Failure Prediction")
+
+    st.markdown(
+        """
+        Enter machine sensor readings below to estimate
+        the possibility of machine failure using the
+        trained Machine Learning model.
+        """
+    )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # Sensor input form
+    # --------------------------------------------------
+
+    st.subheader("Enter Machine Sensor Readings")
+
+    with st.form("prediction_form"):
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            machine_type = st.selectbox(
+                "Machine Type",
+                ["L", "M", "H"],
+                index=1,
+                help="L = Low, M = Medium, H = High"
+            )
+
+            air_temperature = st.number_input(
+                "Air Temperature (K)",
+                min_value=250.0,
+                max_value=350.0,
+                value=300.0,
+                step=0.1
+            )
+
+            process_temperature = st.number_input(
+                "Process Temperature (K)",
+                min_value=250.0,
+                max_value=400.0,
+                value=310.0,
+                step=0.1
+            )
+
+        with col2:
+
+            rotational_speed = st.number_input(
+                "Rotational Speed (rpm)",
+                min_value=1,
+                max_value=5000,
+                value=1500
+            )
+
+            torque = st.number_input(
+                "Torque (Nm)",
+                min_value=0.0,
+                max_value=100.0,
+                value=40.0,
+                step=0.1
+            )
+
+            tool_wear = st.number_input(
+                "Tool Wear (min)",
+                min_value=0,
+                max_value=300,
+                value=120
+            )
+
+        submitted = st.form_submit_button(
+            "Predict Machine Failure",
+            use_container_width=True
+        )
+
+    # --------------------------------------------------
+    # Prediction processing
+    # --------------------------------------------------
+
+    if submitted:
+
+        if process_temperature < air_temperature:
+
+            st.error(
+                "Process temperature should not be lower "
+                "than air temperature for this input."
+            )
+
+        else:
+
+            sensor_data = {
+                "Type": machine_type,
+                "Air temperature [K]": air_temperature,
+                "Process temperature [K]": process_temperature,
+                "Rotational speed [rpm]": rotational_speed,
+                "Torque [Nm]": torque,
+                "Tool wear [min]": tool_wear
+            }
+
+            try:
+
+                with st.spinner("Analyzing machine sensor readings..."):
+
+                    result = predict_failure(sensor_data)
+
+                st.divider()
+
+                st.subheader("Prediction Results")
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric(
+                    "Failure Score",
+                    f"{result['failure_probability']:.2f}%"
+                )
+
+                col2.metric(
+                    "Predicted Status",
+                    "Failure" if result["prediction"] == 1 else "Normal"
+                )
+
+                col3.metric(
+                    "Risk Level",
+                    result["risk_level"]
+                )
+
+                # Prediction message
+                if result["prediction"] == 1:
+
+                    st.error(
+                        "Potential Failure Detected. "
+                        "The model has flagged this input for further inspection."
+                    )
+
+                else:
+
+                    st.success(
+                        "No Failure Flagged. "
+                        "The model did not flag this input at the selected threshold."
+                    )
+
+                # --------------------------------------------------
+                # Failure probability visualization
+                # --------------------------------------------------
+
+                st.subheader("Model-Estimated Failure Score")
+
+                probability_data = pd.DataFrame({
+                    "Status": [
+                        "Failure",
+                        "No Failure"
+                    ],
+                    "Score (%)": [
+                        result["failure_probability"],
+                        100 - result["failure_probability"]
+                    ]
+                })
+
+                fig = px.bar(
+                    probability_data,
+                    x="Status",
+                    y="Score (%)",
+                    color="Status",
+                    text_auto=".2f",
+                    title="Model-Estimated Scores"
+                )
+
+                fig.update_layout(
+                    yaxis_range=[0, 100],
+                    showlegend=False
+                )
+
+                st.plotly_chart(
+                    fig,
+                    use_container_width=True
+                )
+
+                # --------------------------------------------------
+                # Model information
+                # --------------------------------------------------
+
+                with st.expander("Model Information"):
+
+                    st.write(
+                        f"**Model:** {result['model_name']}"
+                    )
+
+                    st.write(
+                        f"**Decision Threshold:** {result['threshold']}"
+                    )
+
+                    st.write(
+                        "**Prediction Method:** "
+                        "Probability threshold selected using validation data."
+                    )
+
+                # --------------------------------------------------
+                # Input summary
+                # --------------------------------------------------
+
+                with st.expander("View Entered Sensor Readings"):
+
+                    input_df = pd.DataFrame(
+                        [sensor_data]
+                    )
+
+                    st.dataframe(
+                        input_df,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+
+                st.info(
+                    "This is a model-based estimate using the "
+                    "AI4I 2020 dataset. It is not a live machine "
+                    "monitoring system or a guarantee of machine condition."
+                )
+
+            except Exception as error:
+
+                st.error(
+                    f"Prediction failed: {error}"
+                )
