@@ -108,12 +108,13 @@ st.divider()
 st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
-    "Select Page",
+    "Navigation",
     [
         "Overview",
         "Sensor Analytics",
         "Failure Prediction",
-        "Model Performance"
+        "Model Performance",
+        "Explainable AI"
     ]
 )
 
@@ -1146,4 +1147,354 @@ elif page == "Model Performance":
 
     st.success(
         "Model Performance dashboard loaded successfully!"
+    )
+
+
+
+# --------------------------------------------------
+# 11. Explainable AI Page
+# --------------------------------------------------
+
+elif page == "Explainable AI":
+
+    st.header("Explainable AI - SHAP Analysis")
+
+    st.markdown(
+        """
+        Understand how different machine sensor features
+        influence the machine failure prediction model.
+
+        SHAP (SHapley Additive exPlanations) helps explain
+        the contribution of individual features to model predictions.
+        """
+    )
+
+    st.divider()
+
+    reports_dir = BASE_DIR / "reports"
+
+    shap_dir = reports_dir / "shap"
+
+    figures_dir = reports_dir / "figures"
+
+    # --------------------------------------------------
+    # 1. Load SHAP reports
+    # --------------------------------------------------
+
+    importance_path = (
+        shap_dir / "shap_feature_importance.csv"
+    )
+
+    individual_path = (
+        shap_dir / "individual_explanation.csv"
+    )
+
+    summary_info_path = (
+        shap_dir / "shap_summary_information.csv"
+    )
+
+    if not importance_path.exists():
+
+        st.error(
+            "SHAP feature importance report not found. "
+            "Please run Step 7 first."
+        )
+
+        st.stop()
+
+    importance_df = pd.read_csv(importance_path)
+
+    individual_df = None
+
+    if individual_path.exists():
+
+        individual_df = pd.read_csv(individual_path)
+
+    # --------------------------------------------------
+    # 2. SHAP summary information
+    # --------------------------------------------------
+
+    st.subheader("SHAP Analysis Overview")
+
+    if summary_info_path.exists():
+
+        summary_info = pd.read_csv(summary_info_path)
+
+        if not summary_info.empty:
+
+            info = summary_info.iloc[0]
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Explained Records",
+                int(info["Explained Records"])
+            )
+
+            col2.metric(
+                "Background Records",
+                int(info["Background Records"])
+            )
+
+            col3.metric(
+                "Classification Threshold",
+                f"{info['Classification Threshold']:.4f}"
+            )
+
+            st.write(
+                f"**Model:** {info['Model']}"
+            )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # 3. Global Feature Importance
+    # --------------------------------------------------
+
+    st.subheader("Feature Importance")
+
+    st.write(
+        """
+        This chart shows the average absolute SHAP value
+        for each feature. A higher value indicates that the
+        feature has a greater influence on model predictions.
+        """
+    )
+
+    if (
+        "Feature" in importance_df.columns
+        and "Mean Absolute SHAP Value" in importance_df.columns
+    ):
+
+        importance_df[
+            "Mean Absolute SHAP Value"
+        ] = pd.to_numeric(
+            importance_df["Mean Absolute SHAP Value"],
+            errors="coerce"
+        )
+
+        importance_df = importance_df.dropna(
+            subset=["Mean Absolute SHAP Value"]
+        )
+
+        importance_df = importance_df.sort_values(
+            "Mean Absolute SHAP Value",
+            ascending=True
+        )
+
+        fig = px.bar(
+            importance_df,
+            x="Mean Absolute SHAP Value",
+            y="Feature",
+            orientation="h",
+            color="Mean Absolute SHAP Value",
+            title="Global SHAP Feature Importance",
+            text_auto=".4f"
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    else:
+
+        st.warning(
+            "Expected SHAP feature importance columns were not found."
+        )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # 4. SHAP Summary Plot
+    # --------------------------------------------------
+
+    st.subheader("SHAP Summary Plot")
+
+    st.write(
+        """
+        The summary plot shows how feature values influence
+        predictions across the explained dataset.
+        """
+    )
+
+    summary_plot_path = (
+        figures_dir / "11_shap_summary.png"
+    )
+
+    if summary_plot_path.exists():
+
+        st.image(
+            str(summary_plot_path),
+            caption="SHAP Summary Plot",
+            use_container_width=True
+        )
+
+    else:
+
+        st.warning(
+            "SHAP summary image not found. "
+            "Check reports/figures/11_shap_summary.png."
+        )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # 5. Individual Prediction Explanation
+    # --------------------------------------------------
+
+    st.subheader("Individual Prediction Explanation")
+
+    st.write(
+        """
+        This section explains how individual features contributed
+        to one selected prediction.
+        """
+    )
+
+    if individual_df is not None and not individual_df.empty:
+
+        required_columns = [
+            "Feature",
+            "Processed Value",
+            "SHAP Value",
+            "Absolute SHAP Value"
+        ]
+
+        if all(
+            column in individual_df.columns
+            for column in required_columns
+        ):
+
+            individual_df["SHAP Value"] = pd.to_numeric(
+                individual_df["SHAP Value"],
+                errors="coerce"
+            )
+
+            individual_df["Absolute SHAP Value"] = pd.to_numeric(
+                individual_df["Absolute SHAP Value"],
+                errors="coerce"
+            )
+
+            individual_df = individual_df.dropna(
+                subset=["SHAP Value"]
+            )
+
+            individual_df = individual_df.sort_values(
+                "Absolute SHAP Value",
+                ascending=True
+            )
+
+            fig = px.bar(
+                individual_df,
+                x="SHAP Value",
+                y="Feature",
+                orientation="h",
+                color="SHAP Value",
+                color_continuous_midpoint=0,
+                title="Individual Prediction - SHAP Contributions",
+                hover_data=[
+                    "Processed Value",
+                    "Absolute SHAP Value"
+                ]
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
+
+            st.subheader("Individual Feature Contributions")
+
+            st.dataframe(
+                individual_df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        else:
+
+            st.warning(
+                "The individual explanation report has unexpected columns."
+            )
+
+    else:
+
+        st.warning(
+            "Individual SHAP explanation report is unavailable."
+        )
+
+    # --------------------------------------------------
+    # 6. SHAP Waterfall Plot
+    # --------------------------------------------------
+
+    st.divider()
+
+    st.subheader("SHAP Waterfall Explanation")
+
+    st.write(
+        """
+        A waterfall plot explains how individual feature
+        contributions move a prediction away from or toward
+        the model's baseline prediction.
+        """
+    )
+
+    waterfall_path = (
+        figures_dir / "13_shap_waterfall.png"
+    )
+
+    if waterfall_path.exists():
+
+        st.image(
+            str(waterfall_path),
+            caption="SHAP Waterfall Plot",
+            use_container_width=True
+        )
+
+    else:
+
+        st.warning(
+            "SHAP waterfall image not found."
+        )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # 7. Interpretation
+    # --------------------------------------------------
+
+    st.subheader("How to Interpret SHAP Values")
+
+    interpretation_df = pd.DataFrame({
+        "SHAP Value": [
+            "Positive",
+            "Negative",
+            "Near Zero"
+        ],
+
+        "Interpretation": [
+            "Pushes the model prediction toward machine failure.",
+            "Pushes the model prediction away from machine failure.",
+            "Has relatively little influence on that prediction."
+        ]
+    })
+
+    st.dataframe(
+        interpretation_df,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.info(
+        """
+        Important: SHAP explains the behavior of the trained
+        machine learning model. It identifies influential
+        patterns in the dataset but does not prove that a
+        particular sensor feature causes machine failure.
+        """
+    )
+
+    st.success(
+        "Explainable AI dashboard loaded successfully!"
     )
