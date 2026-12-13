@@ -1,5 +1,5 @@
-## Project Status
+# Intelligent Predictive Maintenance System Using Machine Learning and Explainable AI
 
-The project includes machine learning model evaluation,
-hyperparameter tuning, SHAP explainability, and an
-interactive Streamlit dashboard.
+**Live Dashboard:** [Open the deployed application](YOUR_STREAMLIT_APP_URL)
+
+An end-to-end machine learning project that predicts machine failures using sensor data and provides explainable AI insights through an interactive Streamlit dashboard.
