@@ -15,6 +15,13 @@ An end-to-end machine learning application that predicts machine failures using 
 - Sensor analytics and interactive visualizations
 - Explainable AI using SHAP
 - Interactive Streamlit dashboard
+  
+## Screenshots 
+
+<img width="1462" height="842" alt="Screenshot 2026-12-14 at 22 37 09" src="https://github.com/user-attachments/assets/6918cc90-c415-4788-8517-b987694e1232" />
+
+
+
 
 ## Technologies Used
 
